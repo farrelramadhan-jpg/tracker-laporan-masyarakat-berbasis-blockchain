@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Detail Laporan {{ lid }}{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Detail Laporan <span class="mono">{{ lid }}</span></h1>
+  <div class="aksi-baris">
+    <a class="btn btn-sekunder" href="{{ url_for('ubah_laporan', lid=lid) }}">Ubah Laporan</a>
+    <a class="btn btn-sekunder" href="{{ url_for('ubah_status_laporan', lid=lid) }}">Ubah Status</a>
+    <a class="btn btn-bahaya" href="{{ url_for('hapus_laporan', lid=lid) }}">Hapus (Soft Delete)</a>
+    <a class="btn btn-sekunder" href="{{ url_for('daftar_laporan') }}">Kembali</a>
+  </div>
+</div>
+
+{% if not laporan %}
+  <div class="flash gagal">Laporan <code>{{ lid }}</code> tidak ditemukan. {{ sumber_error or '' }}</div>
+{% else %}
+  <div class="card">
+    <h2>Informasi Terkini</h2>
+    <table>
+      <tr><th style="width: 200px;">ID Laporan</th><td class="mono">{{ laporan.id }}</td></tr>
+      <tr><th>Judul</th><td><strong>{{ laporan.judul }}</strong></td></tr>
+      <tr><th>Lokasi</th><td>{{ laporan.lokasi }}</td></tr>
+      <tr><th>Kategori</th><td><span class="badge badge-info">{{ laporan.kategori }}</span></td></tr>
+      <tr>
+        <th>Status</th>
+        <td>
+          <span class="badge {{ 'badge-ok' if laporan.status == 'SELESAI' else ('badge-err' if laporan.status == 'DITOLAK' or not laporan.aktif else 'badge-warn') }}">
+            {{ laporan.status }}{% if not laporan.aktif %} (NONAKTIF){% endif %}
+          </span>
+        </td>
+      </tr>
+      <tr><th>Deskripsi</th><td>{{ laporan.deskripsi }}</td></tr>
+      <tr><th>Pelapor</th><td class="mono">{{ laporan.pelapor }}</td></tr>
+      <tr><th>Dibuat pada Block</th><td class="mono">#{{ laporan.dibuat_block }} ({{ laporan.dibuat_waktu }})</td></tr>
+      <tr><th>Terakhir Diubah</th><td class="mono">#{{ laporan.diubah_block }} ({{ laporan.diubah_waktu }})</td></tr>
+      {% if laporan.alasan_hapus %}
+      <tr><th>Alasan Penghapusan</th><td>{{ laporan.alasan_hapus }}</td></tr>
+      {% endif %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Riwayat Perubahan (Ditelusuri Langsung dari Chain)</h2>
+    {% if not riwayat %}
+      <p class="muted">Riwayat tidak tersedia. {{ sumber_error or '' }}</p>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Block</th>
+              <th>Waktu</th>
+              <th>Fungsi</th>
+              <th>Pengirim</th>
+              <th>Perubahan (Lama &rarr; Baru)</th>
+              <th>TX ID</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in riwayat %}
+            <tr>
+              <td class="mono">#{{ r.block_index }}</td>
+              <td class="mono">{{ r.waktu }}</td>
+              <td><code>{{ r.fungsi }}</code></td>
+              <td class="mono" title="{{ r.pengirim }}">{{ r.pengirim[:14] }}...</td>
+              <td>
+                {% for field, pasangan in r.perubahan.items() %}
+                  <div><strong>{{ field }}</strong>: <code>{{ pasangan[0] if pasangan[0] is not none else '-' }}</code> &rarr; <code>{{ pasangan[1] }}</code></div>
+                {% endfor %}
+              </td>
+              <td class="mono" title="{{ r.tx_id }}">{{ r.tx_id[:12] }}...</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Ubah Laporan {{ lid }}{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Ubah Laporan <span class="mono">{{ lid }}</span></h1>
+  <a class="btn btn-sekunder" href="{{ url_for('detail_laporan', lid=lid) }}">Kembali</a>
+</div>
+
+<div class="card">
+  <p class="muted">Mengirim transaksi <code>ubah_laporan</code> atas nama <strong>{{ identitas_aktif }}</strong> (Nonce Transaksi: {{ nonce_aktif }}). Aturan kepemilikan dan status ditegakkan sepenuhnya oleh smart contract.</p>
+  <form method="post">
+    <div class="form-grup">
+      <label for="judul">Judul</label>
+      <input type="text" id="judul" name="judul" value="{{ request.form.get('judul', laporan.judul if laporan else '') }}">
+    </div>
+    <div class="form-grup">
+      <label for="lokasi">Lokasi</label>
+      <input type="text" id="lokasi" name="lokasi" value="{{ request.form.get('lokasi', laporan.lokasi if laporan else '') }}">
+    </div>
+    <div class="form-grup">
+      <label for="kategori">Kategori</label>
+      {% set kat_aktif = request.form.get('kategori', laporan.kategori if laporan else '') %}
+      <select id="kategori" name="kategori">
+        {% for k in kategori_list %}
+          <option value="{{ k }}" {{ 'selected' if kat_aktif == k else '' }}>{{ k }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-grup">
+      <label for="deskripsi">Deskripsi</label>
+      <textarea id="deskripsi" name="deskripsi">{{ request.form.get('deskripsi', laporan.deskripsi if laporan else '') }}</textarea>
+    </div>
+    <button type="submit" class="btn">Kirim Perubahan ke Blockchain</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Laporan Masyarakat — Blockchain PB2{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-links">
+      <span class="brand">Laporan Masyarakat (Blockchain)</span>
+      <a href="{{ url_for('beranda') }}" class="{{ 'aktif' if request.path == '/' else '' }}">Ringkasan</a>
+      <a href="{{ url_for('daftar_laporan') }}" class="{{ 'aktif' if request.path == '/laporan' else '' }}">Laporan Aktif</a>
+      <a href="{{ url_for('daftar_laporan_nonaktif') }}" class="{{ 'aktif' if request.path == '/laporan/nonaktif' else '' }}">Nonaktif</a>
+      <a href="{{ url_for('buat_laporan_baru') }}" class="{{ 'aktif' if request.path == '/laporan/baru' else '' }}">+ Buat Laporan</a>
+      <a href="{{ url_for('halaman_contract') }}" class="{{ 'aktif' if request.path.startswith('/contract') else '' }}">Contract</a>
+      <a href="{{ url_for('halaman_integritas') }}" class="{{ 'aktif' if request.path.startswith('/integritas') else '' }}">Integritas</a>
+      <a href="{{ url_for('halaman_jaringan') }}" class="{{ 'aktif' if request.path.startswith('/jaringan') else '' }}">Jaringan</a>
+    </div>
+
+    <form class="identitas-form" method="post" action="{{ url_for('ganti_identitas') }}">
+      <label for="identitas">Wallet:</label>
+      <select id="identitas" name="identitas" onchange="this.form.submit()">
+        {% for kode, label in daftar_identitas %}
+          <option value="{{ kode }}" {{ 'selected' if identitas_aktif == kode else '' }}>
+            {{ label }} ({{ kode }})
+          </option>
+        {% endfor %}
+      </select>
+      <span class="mono" title="{{ alamat_aktif }}">{{ alamat_aktif[:10] }}... | Nonce Tx: {{ nonce_aktif }}</span>
+    </form>
+  </header>
+
+  <main class="container">
+    {% with pesan_list = get_flashed_messages(with_categories=true) %}
+      {% if pesan_list %}
+        {% for kategori, pesan in pesan_list %}
+          <div class="flash {{ kategori }}">{{ pesan }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

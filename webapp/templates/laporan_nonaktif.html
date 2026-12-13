@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Laporan Nonaktif — Laporan Masyarakat{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Daftar Laporan Nonaktif (Soft Delete)</h1>
+  <a class="btn btn-sekunder" href="{{ url_for('daftar_laporan') }}">Kembali ke Laporan Aktif</a>
+</div>
+
+<div class="card">
+  {% if not daftar %}
+    <p class="muted">Tidak ada laporan nonaktif (soft-deleted).</p>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Judul</th>
+            <th>Status Terakhir</th>
+            <th>Alasan Penghapusan</th>
+            <th>Block Dibuat / Dihapus</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lap in daftar %}
+          <tr>
+            <td class="mono"><a href="{{ url_for('detail_laporan', lid=lap.id) }}">{{ lap.id }}</a></td>
+            <td>{{ lap.judul }}</td>
+            <td><span class="badge badge-err">{{ lap.status }} (NONAKTIF)</span></td>
+            <td>{{ lap.alasan_hapus or '-' }}</td>
+            <td class="mono">#{{ lap.dibuat_block }} / #{{ lap.diubah_block }}</td>
+            <td>
+              <div class="aksi-baris">
+                <a class="btn btn-sekunder btn-kecil" href="{{ url_for('detail_laporan', lid=lap.id) }}">Riwayat</a>
+                <a class="btn btn-sekunder btn-kecil" href="{{ url_for('ubah_laporan', lid=lap.id) }}">Ubah</a>
+                <a class="btn btn-sekunder btn-kecil" href="{{ url_for('ubah_status_laporan', lid=lap.id) }}">Status</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

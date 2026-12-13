@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Laporan Aktif — Laporan Masyarakat{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Daftar Laporan Aktif (SQLite Index)</h1>
+  <div class="aksi-baris">
+    <a class="btn" href="{{ url_for('buat_laporan_baru') }}">+ Buat Laporan</a>
+    <a class="btn btn-sekunder" href="{{ url_for('daftar_laporan_nonaktif') }}">Lihat Nonaktif</a>
+  </div>
+</div>
+
+<div class="card">
+  {% if not daftar %}
+    <p class="muted">Belum ada laporan aktif di indeks SQLite.</p>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Judul & Lokasi</th>
+            <th>Kategori</th>
+            <th>Status</th>
+            <th>Pelapor</th>
+            <th>Block Dibuat / Diubah</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lap in daftar %}
+          <tr>
+            <td class="mono"><a href="{{ url_for('detail_laporan', lid=lap.id) }}">{{ lap.id }}</a></td>
+            <td>
+              <strong>{{ lap.judul }}</strong><br>
+              <span class="muted">{{ lap.lokasi }}</span>
+            </td>
+            <td><span class="badge badge-info">{{ lap.kategori }}</span></td>
+            <td>
+              {% if lap.status == 'SELESAI' %}
+                <span class="badge badge-ok">{{ lap.status }}</span>
+              {% elif lap.status == 'DITOLAK' %}
+                <span class="badge badge-err">{{ lap.status }}</span>
+              {% else %}
+                <span class="badge badge-warn">{{ lap.status }}</span>
+              {% endif %}
+            </td>
+            <td class="mono" title="{{ lap.pelapor }}">{{ lap.pelapor[:12] }}...</td>
+            <td class="mono">#{{ lap.dibuat_block }} / #{{ lap.diubah_block }}</td>
+            <td>
+              <div class="aksi-baris">
+                <a class="btn btn-sekunder btn-kecil" href="{{ url_for('detail_laporan', lid=lap.id) }}">Detail</a>
+                <a class="btn btn-sekunder btn-kecil" href="{{ url_for('ubah_laporan', lid=lap.id) }}">Ubah</a>
+                <a class="btn btn-sekunder btn-kecil" href="{{ url_for('ubah_status_laporan', lid=lap.id) }}">Status</a>
+                <a class="btn btn-bahaya btn-kecil" href="{{ url_for('hapus_laporan', lid=lap.id) }}">Hapus</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

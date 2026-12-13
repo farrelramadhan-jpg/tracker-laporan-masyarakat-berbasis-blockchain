@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Integritas & Replay DB — Laporan Masyarakat{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Verifikasi Integritas Chain & Replay SQLite</h1>
+  <div class="aksi-baris">
+    <form method="post" action="{{ url_for('aksi_verifikasi') }}" style="display:inline;">
+      <button type="submit" class="btn">Verifikasi Chain</button>
+    </form>
+    <form method="post" action="{{ url_for('aksi_kosongkan_db') }}" style="display:inline;" onsubmit="return confirm('Kosongkan seluruh tabel SQLite (chain tetap utuh)?');">
+      <button type="submit" class="btn btn-bahaya">Kosongkan DB</button>
+    </form>
+    <form method="post" action="{{ url_for('aksi_rebuild_db') }}" style="display:inline;">
+      <button type="submit" class="btn btn-sekunder">Rebuild dari Chain</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Status Validasi Rantai</h2>
+  {% if validasi %}
+    {% if validasi.valid %}
+      <p><span class="badge badge-ok">VALID — {{ validasi.tinggi }} block</span> {{ validasi.alasan }}</p>
+    {% else %}
+      <p><span class="badge badge-err">TIDAK VALID — block pertama rusak #{{ validasi.index_rusak }}: {{ validasi.alasan }}</span></p>
+      {% if validasi.detail %}<p class="mono muted">{{ validasi.detail }}</p>{% endif %}
+    {% endif %}
+
+    {% if validasi.status_block %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Block</th><th>Hash (pendek)</th><th>Status</th><th>Keterangan</th></tr>
+          </thead>
+          <tbody>
+            {% for b in validasi.status_block %}
+            <tr>
+              <td class="mono">#{{ b.index }}</td>
+              <td class="mono">{{ b.hash_pendek }}...</td>
+              <td>
+                {% if b.valid %}
+                  <span class="badge badge-ok">VALID</span>
+                {% else %}
+                  <span class="badge badge-err">RUSAK</span>
+                {% endif %}
+              </td>
+              <td>{{ b.alasan }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="muted">Node tidak terjangkau.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Indeks SQLite & Checksum Tampilan (Bukti CP10)</h2>
+  <table>
+    <tr><th style="width: 240px;">Tinggi Terindeks (meta)</th><td class="mono">{{ tinggi_terindeks }} block ({{ jumlah_laporan_db }} total baris laporan di DB)</td></tr>
+    <tr><th>Hash Ujung Terindeks</th><td class="mono">{{ hash_terindeks }}</td></tr>
+    <tr><th>Checksum Tampilan Saat Ini</th><td class="mono"><strong>{{ checksum_sekarang }}</strong></td></tr>
+    {% if checksum_sebelum %}
+    <tr><th>Checksum Sebelum Kosongkan DB</th><td class="mono">{{ checksum_sebelum }}</td></tr>
+    {% endif %}
+    {% if checksum_kosong %}
+    <tr><th>Checksum Saat DB Kosong</th><td class="mono">{{ checksum_kosong }}</td></tr>
+    {% endif %}
+    {% if checksum_sesudah %}
+    <tr>
+      <th>Checksum Sesudah Rebuild</th>
+      <td class="mono">
+        {{ checksum_sesudah }}
+        {% if checksum_sebelum and checksum_sesudah == checksum_sebelum %}
+          <span class="badge badge-ok">IDENTIK DENGAN SEBELUM DIKOSONGKAN</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endif %}
+  </table>
+</div>
+{% endblock %}

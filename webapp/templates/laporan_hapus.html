@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Hapus Laporan {{ lid }}{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Tarik / Soft Delete Laporan <span class="mono">{{ lid }}</span></h1>
+  <a class="btn btn-sekunder" href="{{ url_for('detail_laporan', lid=lid) }}">Kembali</a>
+</div>
+
+<div class="card">
+  {% if laporan %}
+    <p><strong>{{ laporan.judul }}</strong> (Status: {{ laporan.status }})</p>
+  {% endif %}
+  <p class="muted">Block tidak pernah dihapus dari blockchain. Aksi ini mengirim transaksi <code>hapus_laporan</code> yang menandai laporan sebagai <code>aktif = False</code> sambil mempertahankan seluruh riwayat di chain.</p>
+  <form method="post" onsubmit="return confirm('Kirim transaksi soft delete untuk laporan {{ lid }}?');">
+    <div class="form-grup">
+      <label for="alasan">Alasan Penghapusan (minimal 5 karakter)</label>
+      <textarea id="alasan" name="alasan" placeholder="Contoh: Laporan ganda / sudah diperbaiki warga">{{ request.form.get('alasan', '') }}</textarea>
+    </div>
+    <button type="submit" class="btn btn-bahaya">Kirim Soft Delete ke Blockchain</button>
+  </form>
+</div>
+{% endblock %}

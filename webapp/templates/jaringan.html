@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Jaringan & Pemeriksaan — Laporan Masyarakat{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Pemantauan Jaringan, Nonce & Pool</h1>
+  <div class="aksi-baris">
+    <form method="post" action="{{ url_for('aksi_resolve') }}" style="display:inline;">
+      <button type="submit" class="btn">Jalankan Resolve</button>
+    </form>
+    {% if auto_refresh %}
+      <a class="btn btn-sekunder" href="{{ url_for('halaman_jaringan') }}">Matikan Auto-Refresh (5 dtk)</a>
+    {% else %}
+      <a class="btn btn-sekunder" href="{{ url_for('halaman_jaringan', auto=1) }}">Aktifkan Auto-Refresh (5 dtk)</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if auto_refresh %}
+<script>
+  setTimeout(function() { window.location.reload(); }, 5000);
+</script>
+{% endif %}
+
+<div class="card">
+  <h2>1. Cek Ledger Lintas Node
+    {% if lintas_sinkron %}
+      <span class="badge badge-ok">SINKRON</span>
+    {% else %}
+      <span class="badge badge-warn">TIDAK SINKRON</span>
+    {% endif %}
+  </h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>URL Node</th>
+          <th>Node ID</th>
+          <th>Status</th>
+          <th>Tinggi</th>
+          <th>Hash Ujung</th>
+          <th>Hash Genesis</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for n in ledger_semua %}
+        <tr>
+          <td class="mono">{{ n.url }}</td>
+          <td class="mono">{{ n.node_id }}</td>
+          <td>
+            {% if not n.terjangkau %}
+              <span class="badge badge-err">tidak terjangkau</span>
+            {% elif n.sinkron %}
+              <span class="badge badge-ok">SINKRON</span>
+            {% else %}
+              <span class="badge badge-warn">BELUM SINKRON</span>
+            {% endif %}
+          </td>
+          <td class="mono">{{ n.tinggi }}</td>
+          <td class="mono">{{ n.hash_ujung[:20] ~ '...' if n.hash_ujung else '-' }}</td>
+          <td class="mono">{{ n.genesis_hash[:20] ~ '...' if n.genesis_hash else '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% for n in ledger_semua %}
+    {% if n.terjangkau and n.blocks and loop.first %}
+      <h3 style="margin-top: 1rem;">Daftar Block pada {{ n.node_id }}</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Index</th><th>Hash</th><th>Prev Hash</th><th>Nonce PoW</th><th>Jml TX</th><th>Waktu</th></tr>
+          </thead>
+          <tbody>
+            {% for b in n.blocks %}
+            <tr>
+              <td class="mono">#{{ b.index }}</td>
+              <td class="mono">{{ b.hash_pendek }}...</td>
+              <td class="mono">{{ b.prev_pendek }}...</td>
+              <td class="mono">{{ b.nonce }}</td>
+              <td>{{ b.jumlah_tx }}</td>
+              <td class="mono">{{ b.timestamp }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>2. Connection Pool P2P Socket ({{ node_url }})</h2>
+  {% if not koneksi %}
+    <p class="muted">Belum ada peer yang tercatat di connection pool.</p>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Peer Node ID</th>
+            <th>Alamat</th>
+            <th>Arah</th>
+            <th>Status</th>
+            <th>Latensi (ms)</th>
+            <th>Pesan (Masuk/Keluar)</th>
+            <th>Tinggi Peer</th>
+            <th>Terakhir Terlihat</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for k in koneksi %}
+          <tr>
+            <td class="mono">{{ k.node_id or '-' }}</td>
+            <td class="mono">{{ k.alamat }}</td>
+            <td>{{ k.arah }}</td>
+            <td>
+              {% if k.status == 'TERHUBUNG' %}
+                <span class="badge badge-ok">TERHUBUNG</span>
+              {% elif k.status == 'MENCOBA' %}
+                <span class="badge badge-warn">MENCOBA</span>
+              {% else %}
+                <span class="badge badge-err">TERPUTUS</span>
+              {% endif %}
+            </td>
+            <td class="mono">{{ k.latensi_ms if k.latensi_ms is not none else '-' }}</td>
+            <td class="mono">{{ k.pesan_masuk }} / {{ k.pesan_keluar }}</td>
+            <td class="mono">{{ k.tinggi_peer }}</td>
+            <td class="mono">{{ k.terakhir_terlihat or '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>3. Data Pool (Transaksi Pending)</h2>
+  {% if not pool %}
+    <p class="muted">Pool kosong — tidak ada transaksi pending.</p>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>TX ID</th><th>Tipe</th><th>Fungsi</th><th>Pengirim</th><th>Nonce Transaksi</th><th>Umur (dtk)</th></tr>
+        </thead>
+        <tbody>
+          {% for t in pool %}
+          <tr>
+            <td class="mono">{{ t.tx_id[:14] }}...</td>
+            <td><code>{{ t.tipe }}</code></td>
+            <td><code>{{ t.fungsi }}</code></td>
+            <td class="mono">{{ t.pengirim[:14] }}...</td>
+            <td class="mono">{{ t.nonce }}</td>
+            <td class="mono">{{ t.umur_detik }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>4. Cek Nonce Transaksi & Cek Nonce PoW Block</h2>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem;">
+    <div>
+      <h3>Cek Nonce Transaksi per Alamat</h3>
+      <form method="get" action="{{ url_for('halaman_jaringan') }}">
+        <div class="form-grup">
+          <label for="cek_alamat">Alamat Wallet</label>
+          <input type="text" id="cek_alamat" name="cek_alamat" value="{{ cek_alamat or alamat_aktif }}">
+        </div>
+        {% if cek_block != '' %}<input type="hidden" name="cek_block" value="{{ cek_block }}">{% endif %}
+        <button type="submit" class="btn btn-sekunder">Cek Nonce Transaksi</button>
+      </form>
+      {% if hasil_nonce %}
+        {% if hasil_nonce.error %}
+          <p class="flash gagal">{{ hasil_nonce.error }}</p>
+        {% else %}
+          <table style="margin-top: 0.75rem;">
+            <tr><th>Terkonfirmasi (Chain)</th><td class="mono">{{ hasil_nonce.terkonfirmasi }}</td></tr>
+            <tr><th>Pending (Pool)</th><td class="mono">{{ hasil_nonce.pending }}</td></tr>
+            <tr><th>Nonce Transaksi Berikutnya</th><td class="mono"><strong>{{ hasil_nonce.berikutnya }}</strong></td></tr>
+          </table>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <div>
+      <h3>Cek Nonce PoW pada Block</h3>
+      <form method="get" action="{{ url_for('halaman_jaringan') }}">
+        <div class="form-grup">
+          <label for="cek_block">Index Block</label>
+          <input type="number" id="cek_block" name="cek_block" min="0" value="{{ cek_block if cek_block != '' else 1 }}">
+        </div>
+        {% if cek_alamat %}<input type="hidden" name="cek_alamat" value="{{ cek_alamat }}">{% endif %}
+        <button type="submit" class="btn btn-sekunder">Cek Nonce PoW</button>
+      </form>
+      {% if hasil_pow %}
+        {% if hasil_pow.error %}
+          <p class="flash gagal">{{ hasil_pow.error }}</p>
+        {% else %}
+          <table style="margin-top: 0.75rem;">
+            <tr><th>Block</th><td class="mono">#{{ hasil_pow.index }} (target: <code>{{ hasil_pow.target }}</code>)</td></tr>
+            <tr><th>Nonce PoW</th><td class="mono">{{ hasil_pow.nonce }}</td></tr>
+            <tr><th>Hash Dihitung Ulang</th><td class="mono">{{ hasil_pow.hash_dihitung }}</td></tr>
+            <tr><th>Cocok / Memenuhi Target</th><td>
+              <span class="badge {{ 'badge-ok' if hasil_pow.cocok else 'badge-err' }}">Cocok: {{ hasil_pow.cocok }}</span>
+              <span class="badge {{ 'badge-ok' if hasil_pow.memenuhi_target else 'badge-err' }}">Target PoW: {{ hasil_pow.memenuhi_target }}</span>
+            </td></tr>
+            <tr><th>Pembanding (Nonce PoW - 1)</th><td class="mono">{{ hasil_pow.hash_nonce_minus_1 or '-' }}</td></tr>
+          </table>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>5. Riwayat Penolakan Transaksi & Block</h2>
+  {% if not penolakan %}
+    <p class="muted">Belum ada penolakan yang tercatat di node ini.</p>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Waktu</th><th>Objek</th><th>Sumber</th><th>Kode</th><th>Alasan</th></tr>
+        </thead>
+        <tbody>
+          {% for r in penolakan %}
+          <tr>
+            <td class="mono">{{ r.waktu }}</td>
+            <td><code>{{ r.objek }}</code></td>
+            <td class="mono">{{ r.sumber }}</td>
+            <td><span class="badge badge-err">{{ r.kode }}</span></td>
+            <td>{{ r.alasan }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

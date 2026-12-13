@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Smart Contract — Laporan Masyarakat{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Smart Contract (KontrakLaporan)</h1>
+</div>
+
+<div class="card">
+  <h2>Informasi Contract Aktif</h2>
+  {% if info_contract %}
+    <table>
+      <tr><th style="width: 220px;">Alamat Contract</th><td class="mono">{{ info_contract.alamat }}</td></tr>
+      <tr><th>Nama Contract</th><td>{{ info_contract.nama_contract }}</td></tr>
+      <tr><th>Nama Instansi</th><td>{{ info_contract.nama_instansi }}</td></tr>
+      <tr><th>Admin / Deployer</th><td class="mono">{{ info_contract.admin }}</td></tr>
+      <tr><th>Block Deploy</th><td class="mono">#{{ info_contract.block_deploy }}</td></tr>
+      <tr><th>Statistik State</th><td>{{ info_contract.jumlah_petugas }} petugas terdaftar · {{ info_contract.jumlah_laporan }} total laporan ({{ info_contract.jumlah_laporan_aktif }} aktif)</td></tr>
+    </table>
+  {% else %}
+    <p class="muted">Belum ada <code>KontrakLaporan</code> yang dideploy di rantai.</p>
+    <form method="post" action="{{ url_for('deploy_contract') }}">
+      <div class="form-grup">
+        <label for="nama_instansi">Nama Instansi</label>
+        <input type="text" id="nama_instansi" name="nama_instansi" value="Dinas PU Kota Palu">
+      </div>
+      <button type="submit" class="btn">Deploy KontrakLaporan (sebagai {{ identitas_aktif }})</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Daftar Petugas Terdaftar</h2>
+  {% if info_contract and info_contract.petugas %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Alamat</th><th>Nama Petugas</th><th>Block Pendaftaran</th></tr>
+        </thead>
+        <tbody>
+          {% for addr, p in info_contract.petugas.items() %}
+          <tr>
+            <td class="mono">{{ addr }}</td>
+            <td>{{ p.nama }}</td>
+            <td class="mono">#{{ p.block }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Belum ada petugas terdaftar di contract.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Daftarkan Petugas Baru</h2>
+  <p class="muted">Alamat wallet demo siap salin: <code>petugas_pu</code> = <span class="mono">{{ wallets_info.petugas_pu }}</span></p>
+  <form method="post" action="{{ url_for('daftar_petugas') }}">
+    <div class="form-grup">
+      <label for="alamat">Alamat Petugas (0x + 40 hex)</label>
+      <input type="text" id="alamat" name="alamat" value="{{ wallets_info.petugas_pu }}">
+    </div>
+    <div class="form-grup">
+      <label for="nama">Nama Petugas</label>
+      <input type="text" id="nama" name="nama" value="Petugas Dinas PU">
+    </div>
+    <button type="submit" class="btn">Daftarkan Petugas (sebagai {{ identitas_aktif }})</button>
+  </form>
+</div>
+{% endblock %}

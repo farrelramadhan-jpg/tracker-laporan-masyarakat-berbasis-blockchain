@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Ringkasan — Laporan Masyarakat{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Ringkasan Sistem</h1>
+  <div class="aksi-baris">
+    <a class="btn" href="{{ url_for('buat_laporan_baru') }}">+ Buat Laporan Baru</a>
+    <a class="btn btn-sekunder" href="{{ url_for('halaman_integritas') }}">Cek Integritas</a>
+    <a class="btn btn-sekunder" href="{{ url_for('halaman_jaringan') }}">Pantau Jaringan</a>
+  </div>
+</div>
+
+{% if not node_online %}
+  <div class="flash gagal">Node tujuan (<code>{{ node_url }}</code>) tidak terjangkau.</div>
+{% endif %}
+
+<div class="grid-4">
+  <div class="stat">
+    <div class="label">Node Terhubung</div>
+    <div class="nilai">{{ status.node_id if node_online else 'Offline' }}</div>
+    <div class="muted mono">{{ node_url }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Tinggi Rantai</div>
+    <div class="nilai">{{ status.tinggi if node_online else '-' }} block</div>
+    <div class="muted">Difficulty: {{ status.difficulty if node_online else '-' }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Data Pool (Pending)</div>
+    <div class="nilai">{{ status.pool if node_online else '-' }} tx</div>
+    <div class="muted">Peer P2P aktif: {{ status.jumlah_peer_terhubung if node_online else '-' }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Status Validasi Chain</div>
+    <div class="nilai">
+      {% if validasi %}
+        {% if validasi.valid %}
+          <span class="badge badge-ok">VALID</span>
+        {% else %}
+          <span class="badge badge-err">TIDAK VALID (#{{ validasi.index_rusak }})</span>
+        {% endif %}
+      {% else %}
+        -
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Identitas & Smart Contract</h2>
+  <table>
+    <tr>
+      <th style="width: 220px;">Identitas Aktif</th>
+      <td><strong>{{ identitas_aktif }}</strong> — <span class="mono">{{ alamat_aktif }}</span> (Nonce Transaksi berikutnya: <strong>{{ nonce_aktif }}</strong>)</td>
+    </tr>
+    <tr>
+      <th>Hash Genesis</th>
+      <td class="mono">{{ status.genesis_hash if node_online else '-' }}</td>
+    </tr>
+    <tr>
+      <th>Alamat Smart Contract</th>
+      <td class="mono">
+        {% if alamat_contract %}
+          {{ alamat_contract }}
+        {% else %}
+          <em>Belum dideploy</em> — <a href="{{ url_for('halaman_contract') }}">Deploy sekarang</a>
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+</div>
+{% endblock %}

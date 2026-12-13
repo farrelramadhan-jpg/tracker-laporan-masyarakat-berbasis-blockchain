@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Ubah Status {{ lid }}{% endblock %}
+{% block content %}
+<div class="header-bar">
+  <h1>Ubah Status Laporan <span class="mono">{{ lid }}</span></h1>
+  <a class="btn btn-sekunder" href="{{ url_for('detail_laporan', lid=lid) }}">Kembali</a>
+</div>
+
+<div class="card">
+  {% if laporan %}
+    <p>Status saat ini: <strong>{{ laporan.status }}</strong></p>
+  {% endif %}
+  <p class="muted">Mengirim transaksi <code>ubah_status</code> atas nama <strong>{{ identitas_aktif }}</strong>. Transisi resmi: <code>DILAPORKAN &rarr; DIVERIFIKASI | DITOLAK</code>, <code>DIVERIFIKASI &rarr; DIPROSES</code>, <code>DIPROSES &rarr; SELESAI</code>.</p>
+  <form method="post">
+    <div class="form-grup">
+      <label for="status_baru">Status Baru</label>
+      <select id="status_baru" name="status_baru">
+        {% for s in status_list %}
+          <option value="{{ s }}" {{ 'selected' if request.form.get('status_baru') == s else '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-grup">
+      <label for="catatan">Catatan Petugas (wajib &ge; 5 karakter untuk DITOLAK / SELESAI)</label>
+      <textarea id="catatan" name="catatan" placeholder="Masukkan keterangan tindak lanjut">{{ request.form.get('catatan', '') }}</textarea>
+    </div>
+    <button type="submit" class="btn">Perbarui Status di Blockchain</button>
+  </form>
+</div>
+{% endblock %}
