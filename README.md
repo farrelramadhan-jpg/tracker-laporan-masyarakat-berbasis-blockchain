@@ -1,205 +1,161 @@
-# Blockchain Laporan Masyarakat
+# Blockchain Laporan Masyarakat (Project Based 2)
 
-Blockchain sederhana yang dibangun **dari nol** untuk domain **laporan masyarakat / layanan publik**. Warga mengirim laporan (misalnya jalan rusak atau lampu jalan padam), dinas terkait membalas dengan pembaruan status dan tanggapan resmi, dan semuanya dicatat di rantai block yang tidak bisa diubah diam-diam.
+Aplikasi web CRUD pelayanan publik (**sistem laporan masyarakat**) berbasis Python/Flask yang memakai **blockchain buatan sendiri** sebagai lapisan pencatatan. Dibangun dari nol tanpa Ethereum, EVM, gas fee, atau pustaka blockchain pihak ketiga.
 
-Proyek ini **tidak memakai** Ethereum, EVM, gas fee, atau pustaka blockchain pihak ketiga. Yang dipakai hanya pustaka standar Python, ditambah `cryptography` untuk tanda tangan RSA (pustaka standar Python tidak menyediakan RSA).
+## Ringkasan Arsitektur & Fitur
 
-## Fitur
+- **Inti Blockchain (`blockchain.py`)**: Wallet RSA-2048 (`cryptography`), transaksi v2 (`DEPLOY_CONTRACT`, `CALL_CONTRACT`) bertanda tangan RSA-PSS + **Nonce Transaksi** (anti-replay & urutan ketat per alamat), Proof of Work dengan `difficulty` di header block, `MAKS_NONCE` + refresh timestamp, dan `cek_pow()`.
+- **Smart Contract Mock-up (`contract.py`)**: Mesin eksekusi Python murni & deterministik (`KontrakLaporan`) yang menegakkan seluruh aturan bisnis (R1–R8) dan state machine status laporan.
+- **Persistensi Chain (`storage.py`)**: Penyimpanan atomik ke `<DATA_DIR>/chain.json` (tulis `.tmp` lalu `os.replace`).
+- **P2P TCP Socket (`p2p.py`)**: Komunikasi antar-node memakai `socket` + `threading` standar Python dengan framing 4-byte length-prefix + JSON (maks 10 MB), connection pool, heartbeat `PING/PONG`, dedup koneksi, dan reconnect otomatis.
+- **HTTP API Node (`node.py`)**: API untuk web & alat bantu, termasuk fitur pengecekan `/ledger`, `/connections`, `/pool`, `/nonce/<alamat>`, `/blocks/<i>/pow`, `/rejections`, `/validate`, dan `/contracts/...`.
+- **Web App Flask + SQLite (`webapp/`)**: Antarmuka CRUD, halaman Integritas (verifikasi chain, kosongkan DB, rebuild & checksum), dan halaman Jaringan. SQLite hanya read-model hasil sinkronisasi satu arah dari chain.
 
-- **Identitas pengirim (wallet)**: pasangan kunci RSA-2048. Private key disimpan lokal di folder `keys/` dan tidak pernah dikirim ke node.
-- **Alamat pseudonim**: `0x` + 40 karakter hex pertama dari SHA-256 public key.
-- **Transaksi bertanda tangan**: setiap transaksi ditandatangani dengan RSA-PSS (SHA-256) dan diverifikasi node sebelum masuk pool.
-- **Tiga tipe transaksi**: `LAPORAN_BARU`, `UPDATE_STATUS`, `TANGGAPAN_RESMI`.
-- **Proof of Work**: hash block harus diawali sejumlah nol sesuai `difficulty` (default 5, yaitu `00000`).
-- **Jaringan multi-node**: tiap node adalah HTTP server, mendukung broadcast transaksi dan block antar-node.
-- **Konsensus longest-chain**: node yang tertinggal atau rantainya rusak otomatis menyalin rantai valid terpanjang milik peer (`resolve`). Transaksi dari block yang dibuang dikembalikan ke pool.
-- **Validasi rantai penuh**: memeriksa hash, previous hash, proof of work, dan signature seluruh transaksi.
-- **Demo 11 checkpoint** yang menunjukkan seluruh alur di atas, termasuk simulasi manipulasi data dan serangan block palsu.
+## Prasyarat
 
-## Struktur Proyek
+- Python **3.8 atau lebih baru** (kode kompatibel 3.8).
+- Dependensi pihak ketiga (dipin di `requirements.txt`): `Flask==3.0.3` dan `cryptography==43.0.3`.
+- Docker + Docker Compose (untuk mode kontainer & lintas laptop).
 
-```
-.
-├── blockchain.py   # Inti blockchain: Wallet, transaksi, block, PoW, validasi, longest-chain
-├── node.py         # Node HTTP (ThreadingHTTPServer) untuk jaringan multi-node
-├── demo.py         # Skenario demo 11 checkpoint (mode lokal atau mode jaringan)
-├── .gitignore
-└── keys/           # (dibuat otomatis) private key wallet, jangan di-commit
-```
-
-## Persyaratan
-
-- Python 3.8 atau lebih baru
-- Pustaka `cryptography`
-
-## Instalasi
+Instalasi lokal:
 
 ```bash
-# (opsional) buat virtual environment
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# Linux/macOS:
+# source .venv/bin/activate
 
-pip install cryptography
+pip install -r requirements.txt
 ```
 
-## Menjalankan Demo
+## Menjalankan Tanpa Docker (Mode Lokal)
 
-### Mode lokal (paling mudah)
+Buka **3 terminal** dari root repositori:
 
-Menyalakan 3 node (port 5001 sampai 5003) dalam satu proses, dengan semua log tampil di satu console:
-
+**Terminal 1 — Node 1:**
 ```bash
-python demo.py
+python node.py --node-id node1 --http-port 5001 --p2p-port 6001 --peers 127.0.0.1:6002 --difficulty 4 --debug --data-dir data/node1
 ```
 
-Opsi tambahan:
-
+**Terminal 2 — Node 2:**
 ```bash
-python demo.py --difficulty 4    # PoW lebih ringan/cepat
+python node.py --node-id node2 --http-port 5002 --p2p-port 6002 --peers 127.0.0.1:6001 --difficulty 4 --debug --data-dir data/node2
 ```
 
-Dengan difficulty default (5), seluruh demo selesai dalam beberapa detik. Kunci wallet `warga01`, `warga02`, dan `dinaspu` dibuat otomatis di folder `keys/` pada run pertama.
-
-### Mode jaringan (lintas terminal atau laptop)
-
-**1. Jalankan tiap node** di terminal terpisah. Contoh 3 node di satu laptop:
-
+**Terminal 3 — Seed data awal lalu jalankan Web Flask:**
 ```bash
-python node.py --port 5001 --peers http://127.0.0.1:5002,http://127.0.0.1:5003 --debug
-python node.py --port 5002 --peers http://127.0.0.1:5001,http://127.0.0.1:5003 --debug
-python node.py --port 5003 --peers http://127.0.0.1:5001,http://127.0.0.1:5002 --debug
+python tools/seed_demo.py --node http://127.0.0.1:5001
 ```
-
-Untuk **lintas laptop**, ganti `127.0.0.1` dengan IP masing-masing laptop dan tambahkan `--self-url` (alamat node ini yang dilihat peer):
-
+Windows PowerShell:
+```powershell
+$env:NODE_URL="http://127.0.0.1:5001"
+$env:NODE_URLS_PANTAU="http://127.0.0.1:5001,http://127.0.0.1:5002"
+python -m webapp.app
+```
+Linux/macOS:
 ```bash
-python node.py --port 5001 \
-  --peers http://192.168.1.11:5002,http://192.168.1.12:5003 \
-  --self-url http://192.168.1.10:5001 --debug
+NODE_URL=http://127.0.0.1:5001 NODE_URLS_PANTAU=http://127.0.0.1:5001,http://127.0.0.1:5002 python -m webapp.app
 ```
 
-> Semua node harus memakai nilai `--difficulty` yang **sama**, kalau tidak block akan saling ditolak. Pastikan juga firewall mengizinkan port yang dipakai.
+Buka browser di `http://127.0.0.1:8000`.
 
-**2. Jalankan demo** dari salah satu mesin dengan menunjuk ke ketiga node:
+## Menjalankan dengan Docker (Satu Laptop)
 
+1. Salin `.env.example` menjadi `.env` (biarkan `IP_LAPTOP_LAIN=` kosong untuk mode satu laptop):
+   ```bash
+   cp .env.example .env
+   ```
+2. Jalankan 2 node + web:
+   ```bash
+   docker compose up --build
+   ```
+3. Di terminal lain, jalankan seed awal (idempoten):
+   ```bash
+   python tools/seed_demo.py --node http://127.0.0.1:5001
+   ```
+4. Buka browser di `http://127.0.0.1:8000`.
+5. Simulasi node mati lalu menyusul (CP11):
+   ```bash
+   docker compose stop node2
+   # buat 1 laporan di web (tercatat di node1)
+   docker compose start node2
+   # cek /jaringan atau curl http://127.0.0.1:5002/status -> node2 otomatis menyusul
+   ```
+
+## Menjalankan Lintas 2 Laptop (Total 4 Node)
+
+1. Hubungkan kedua laptop ke **satu jaringan lokal yang sama** (hotspot HP disarankan; Wi-Fi kampus sering memblokir komunikasi antar-klien).
+2. Buka port TCP **5001, 5002, 6001, 6002** pada firewall (Windows Defender Firewall — Inbound Rules) di kedua laptop.
+3. Cek IP lokal masing-masing (mis. Laptop A = `192.168.1.10`, Laptop B = `192.168.1.11`).
+4. Isi `.env` di **Laptop A**:
+   ```env
+   NODE1_ID=laptopA-node1
+   NODE2_ID=laptopA-node2
+   IP_LAPTOP_INI=192.168.1.10
+   IP_LAPTOP_LAIN=192.168.1.11
+   DIFFICULTY=4
+   DEBUG=1
+   NODE_URLS_PANTAU=http://node1:5001,http://node2:5002,http://192.168.1.11:5001,http://192.168.1.11:5002
+   ```
+5. Isi `.env` di **Laptop B** (`NODE_ID` wajib unik, `DIFFICULTY` wajib sama):
+   ```env
+   NODE1_ID=laptopB-node1
+   NODE2_ID=laptopB-node2
+   IP_LAPTOP_INI=192.168.1.11
+   IP_LAPTOP_LAIN=192.168.1.10
+   DIFFICULTY=4
+   DEBUG=1
+   NODE_URLS_PANTAU=http://node1:5001,http://node2:5002,http://192.168.1.10:5001,http://192.168.1.10:5002
+   ```
+6. Jalankan `docker compose up --build` di kedua laptop.
+7. Uji konektivitas lintas mesin:
+   ```bash
+   curl http://192.168.1.11:5001/status
+   curl http://127.0.0.1:5001/connections
+   ```
+
+## Pengujian & Alat Demo
+
+- **Unit & integrasi test (`unittest`)**:
+  ```bash
+  python -m unittest discover -s tests -v
+  ```
+- **Alat demo CP12 (serangan block tanpa PoW via socket)**:
+  ```bash
+  python tools/serang_tanpa_pow.py --target 127.0.0.1:6002
+  ```
+- **Alat demo Nonce (replay & nonce melompat)**:
+  ```bash
+  python tools/uji_replay.py --node http://127.0.0.1:5001
+  ```
+- **Alat demo CP7 (pelanggaran aturan langsung ke HTTP node, bypass web)**:
+  ```bash
+  python tools/uji_pelanggaran.py --node http://127.0.0.1:5001
+  ```
+- **Gladi checkpoint otomatis CP1–CP12**:
+  ```bash
+  python tools/gladi_checkpoint.py --node1 http://127.0.0.1:5001 --node2 http://127.0.0.1:5002 --p2p2 127.0.0.1:6002
+  ```
+
+## Reset Data Demo
+
+Untuk memulai dari genesis bersih sebelum demo:
+
+```powershell
+# Windows PowerShell
+Remove-Item -Recurse -Force data, webapp\data -ErrorAction SilentlyContinue
+```
 ```bash
-python demo.py --nodes http://IP-A:5001 http://IP-B:5002 http://IP-C:5003
+# Linux/macOS
+rm -rf data/ webapp/data/
 ```
 
-Flag `--debug` pada node diperlukan agar endpoint `/debug/tamper` aktif (dipakai pada checkpoint 9).
+> Folder `keys/`, `webapp/keys/`, `data/`, `webapp/data/`, `*.db`, `*.pem`, dan `.env` masuk `.gitignore` dan **tidak boleh di-commit**.
 
-## Opsi `node.py`
+## Dokumentasi Lanjutan
 
-| Opsi | Keterangan | Default |
-|---|---|---|
-| `--port` | Port HTTP node (wajib) | - |
-| `--host` | Alamat bind | `0.0.0.0` |
-| `--peers` | Daftar URL peer, dipisah koma | kosong |
-| `--self-url` | URL node ini yang dilihat peer | `http://127.0.0.1:<port>` |
-| `--difficulty` | Jumlah nol di awal hash | `5` |
-| `--debug` | Aktifkan endpoint manipulasi untuk demo | nonaktif |
-
-## API Node
-
-| Method | Endpoint | Fungsi |
-|---|---|---|
-| `GET` | `/status` | Port, panjang rantai, jumlah pool, daftar peer, difficulty |
-| `GET` | `/chain` | Seluruh rantai block |
-| `GET` | `/pool` | Transaksi yang masih menunggu (pending) |
-| `GET` | `/validate` | Validasi seluruh rantai lokal |
-| `GET` | `/resolve` | Sinkronisasi: ambil rantai valid terpanjang dari peer |
-| `POST` | `/transactions/new` | Kirim transaksi bertanda tangan: `{"transaction": {...}, "relay": true}` |
-| `POST` | `/mine` | Tambang block dari pool: `{"siarkan": true}` |
-| `POST` | `/blocks/receive` | Terima block dari peer: `{"block": {...}, "sender": "<url>"}` |
-| `POST` | `/peers/register` | Daftarkan peer: `{"peers": ["http://..."]}` |
-| `POST` | `/debug/tamper` | Ubah isi transaksi di block tertentu (hanya dengan `--debug`): `{"index": 1}` |
-
-Contoh cek node dengan `curl`:
-
-```bash
-curl http://127.0.0.1:5001/status
-curl http://127.0.0.1:5001/validate
-curl -X POST http://127.0.0.1:5001/mine -H "Content-Type: application/json" -d '{"siarkan": true}'
-```
-
-> Transaksi harus ditandatangani dengan private key pengirim, jadi sebaiknya dibuat lewat kode Python menggunakan `Wallet.buat_transaksi(...)`, bukan diketik manual di `curl`.
-
-## Contoh Memakai sebagai Pustaka
-
-```python
-from blockchain import Wallet
-from node import http_json
-
-warga = Wallet("warga01")   # kunci dibuat di keys/warga01.pem bila belum ada
-tx = warga.buat_transaksi("LAPORAN_BARU", "Jalan rusak di Jl. Maleo, lubang besar dekat pasar")
-
-# kirim ke node yang sedang berjalan
-status, resp = http_json("POST", "http://127.0.0.1:5001/transactions/new",
-                         {"transaction": tx, "relay": True})
-print(status, resp["pesan"])
-
-# tambang block dari pool
-print(http_json("POST", "http://127.0.0.1:5001/mine", {"siarkan": True}))
-```
-
-## Alur Demo (11 Checkpoint)
-
-| CP | Yang didemonstrasikan |
-|---|---|
-| 1 | Pembuatan identitas pengirim (alamat, public key, lokasi private key) |
-| 2 | Transaksi dibuat dan ditandatangani |
-| 3 | Verifikasi signature: transaksi sah diterima, transaksi yang isinya dipalsukan ditolak |
-| 4 | Pool bertambah dan transaksi diteruskan ke semua node |
-| 5 | Block candidate dibentuk dari pool |
-| 6 | Proof of Work: jumlah percobaan, nonce, waktu, dan hash |
-| 7 | Block diterima ke rantai |
-| 8 | Validasi rantai pada kondisi normal di semua node |
-| 9 | Isi block lama dimanipulasi, validasi gagal, lalu node pulih lewat `resolve` |
-| 10 | Broadcast antar-node, node tertinggal, dan sinkronisasi longest-chain |
-| 11 | Penolakan block tidak sah (tanpa PoW valid, atau previous hash salah) |
-
-Log node diberi tag `[CPn]` sesuai checkpoint, sehingga mudah dicocokkan dengan output demo.
-
-## Struktur Data
-
-**Transaksi**
-
-```json
-{
-  "tipe": "LAPORAN_BARU",
-  "isi": "Lampu jalan padam di Sektor 1",
-  "pengirim": "0x<40 hex>",
-  "public_key": "-----BEGIN PUBLIC KEY-----...",
-  "timestamp": "2026-01-01T10:00:00",
-  "signature": "<hex RSA-PSS>"
-}
-```
-
-**Block**
-
-```json
-{
-  "index": 1,
-  "timestamp": "2026-01-01T10:00:05",
-  "transactions": ["..."],
-  "previous_hash": "<hash block sebelumnya>",
-  "nonce": 123456,
-  "hash": "00000..."
-}
-```
-
-`hash = SHA-256(header_block + ":" + nonce)`, dengan header berisi `index`, `timestamp`, `transactions`, dan `previous_hash` dalam JSON kanonik (urutan key tetap). Ada paling banyak 5 transaksi per block.
-
-## Keamanan dan Batasan
-
-Proyek ini dibuat untuk **pembelajaran dan demonstrasi**, bukan untuk produksi.
-
-- Private key disimpan tanpa passphrase di `keys/*.pem`. Folder ini sudah masuk `.gitignore`, jangan pernah di-commit.
-- Endpoint `/debug/tamper` hanya untuk demo. Jangan jalankan node dengan `--debug` di jaringan yang tidak dipercaya.
-- Node tidak memiliki autentikasi, enkripsi transport (HTTP biasa), maupun daftar peer tepercaya.
-- Timestamp block tidak divalidasi, difficulty bersifat tetap, dan tidak ada reward atau insentif penambang.
-- Data di setiap node hanya ada di memori. Rantai hilang saat node dimatikan.
-
-## Lisensi
-
-Belum ditentukan. Tambahkan file `LICENSE` bila repositori ini akan dipublikasikan.
+- [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md) — Diagram Mermaid & spesifikasi struktur data, contract, dan nonce.
+- [docs/DEMO.md](docs/DEMO.md) — Naskah demo langkah demi langkah CP1–CP12 + masukan dosen.
+- [docs/BAHAN_LAPORAN.md](docs/BAHAN_LAPORAN.md) — Draf bahan laporan (perbandingan EVM vs mock-up, hasil uji, keterbatasan).
+- [docs/LOG_BANTUAN_AI.md](docs/LOG_BANTUAN_AI.md) — Catatan penggunaan bantuan AI.
