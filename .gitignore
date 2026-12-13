@@ -1,4 +1,10 @@
 keys/
+webapp/keys/
+data/
+webapp/data/
+*.db
+*.pem
+.env
 __pycache__/
 *.pyc
 .venv/

@@ -1,3 +1,4 @@
+# tidak dipelihara untuk PB2
 """
 demo.py - Skenario demo 11 checkpoint Tahap 2 (+ checkpoint 12 bila node lintas laptop).
 
