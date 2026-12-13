@@ -1,0 +1,57 @@
+services:
+  node1:
+    build: .
+    container_name: bc-node1
+    environment:
+      NODE_ID: ${NODE1_ID:-laptopA-node1}
+      HTTP_PORT: 5001
+      P2P_PORT: 6001
+      PEERS: "node2:6002,${IP_LAPTOP_LAIN:-}:6001,${IP_LAPTOP_LAIN:-}:6002"
+      ALAMAT_IKLAN: "${IP_LAPTOP_INI:-node1}:6001"
+      DIFFICULTY: ${DIFFICULTY:-4}
+      DEBUG: ${DEBUG:-1}
+      DATA_DIR: /app/data/node1
+    ports:
+      - "5001:5001"
+      - "6001:6001"
+    volumes:
+      - ./data/node1:/app/data/node1
+
+  node2:
+    build: .
+    container_name: bc-node2
+    environment:
+      NODE_ID: ${NODE2_ID:-laptopA-node2}
+      HTTP_PORT: 5002
+      P2P_PORT: 6002
+      PEERS: "node1:6001,${IP_LAPTOP_LAIN:-}:6001,${IP_LAPTOP_LAIN:-}:6002"
+      ALAMAT_IKLAN: "${IP_LAPTOP_INI:-node2}:6002"
+      DIFFICULTY: ${DIFFICULTY:-4}
+      DEBUG: ${DEBUG:-1}
+      DATA_DIR: /app/data/node2
+    ports:
+      - "5002:5002"
+      - "6002:6002"
+    volumes:
+      - ./data/node2:/app/data/node2
+
+  web:
+    build: .
+    container_name: bc-web
+    command: ["python", "-m", "webapp.app"]
+    environment:
+      NODE_URL: ${NODE_URL:-http://node1:5001}
+      NODE_URLS_PANTAU: ${NODE_URLS_PANTAU:-http://node1:5001,http://node2:5002}
+      DB_PATH: /app/webapp/data/app.db
+      KEYS_DIR: /app/webapp/keys
+      CONTRACT_ADDRESS: ${CONTRACT_ADDRESS:-}
+      FLASK_SECRET: ${FLASK_SECRET:-rahasia-demo-pb2}
+      WEB_PORT: 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./webapp/data:/app/webapp/data
+      - ./webapp/keys:/app/webapp/keys
+    depends_on:
+      - node1
+      - node2
